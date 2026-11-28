@@ -16,12 +16,24 @@ except ImportError:
 
 
 def _secret(key: str, section: str = 'supabase') -> str:
-    """Read from env first, then fall back to st.secrets[section][key]."""
+    """Read from environment variables or Streamlit Cloud Secrets."""
+
+    # First check environment variables (.env)
     val = os.getenv(key, '')
     if val:
         return val
+
+    # Then check flat Streamlit Cloud Secrets
     try:
-        return st.secrets[section][key]
+        val = st.secrets.get(key, '')
+        if val:
+            return str(val)
+    except Exception:
+        pass
+
+    # Finally check nested secrets for backward compatibility
+    try:
+        return str(st.secrets[section][key])
     except (KeyError, FileNotFoundError, AttributeError):
         return ''
 
@@ -31,6 +43,7 @@ SUPABASE_ANON_KEY = _secret('SUPABASE_ANON_KEY')
 
 OAUTH_REDIRECT_URL = (
     os.getenv('AUTH_REDIRECT_URL')
+    or _secret('redirect_uri')
     or _secret('redirect_uri', 'google_oauth')
     or 'http://localhost:8501'
 )
